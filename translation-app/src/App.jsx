@@ -126,13 +126,33 @@ function App() {
     setIsLoading(true);
 
     try {
-      const [gptRes, papagoRes] = await Promise.all([
+      const results = await Promise.allSettled([
         axios.post(`${API_SERVER}/api/chatgpt`, { text: inputText }),
-        axios.post(`${API_SERVER}/api/papago`, { text: inputText }),
+        axios.post(`${API_SERVER}/api/translate/ko-to-en`, { text: inputText }),
       ]);
 
-      setGptResult(gptRes.data.result);
-      setPapagoResult(papagoRes.data.result);
+      const [gptRes, papagoRes] = results;
+
+      // 1. ChatGPT 응답 처리 (성공)
+      if (gptRes.status === "fulfilled") {
+        setGptResult(gptRes.value.data.result);
+      } else {
+        // ChatGPT 실패
+        console.warn("ChatGPT API Error:", gptRes.reason);
+      }
+
+      // 2. Papago 응답 처리
+      if (papagoRes.status === "fulfilled") {
+        const data = papagoRes.value.data;
+        if (data.success) {
+          setPapagoResult(data.translatedText);
+        } else {
+          setPapagoResult("번역 실패");
+        }
+      } else {
+        console.error("Papago API Error:", papagoRes.reason);
+        setPapagoResult("서버 통신 오류");
+      }
     } catch (error) {
       console.error("Translation failed", error);
       alert("번역 실패! 서버를 확인해주세요.");
